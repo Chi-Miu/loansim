@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ローンシミュレーター</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#2563eb',
+              600: '#1d4ed8',
+              700: '#1e40af',
+            },
+            tealAccent: '#0d9488',
+            orangeAccent: '#f97316',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* カスタムレンジスライダー */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #2563eb;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.1);
+      background: #1d4ed8;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #2563eb;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
+    /* テーブルのスクロールバー装飾 */
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* 数値の桁揃え */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
+
+  <!-- ヘッダー -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">ローンシミュレーター</h1>
+          <p class="text-[11px] text-slate-500 hidden sm:block">住宅ローン・マイカーローン等の返済額と推移をかんたん試算</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" id="btnReset" class="text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors">
+          条件リセット
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-6">
+    <!-- 2カラムレイアウト（デスクトップ：左入力・右結果＆グラフ / モバイル：縦並び） -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- 左カラム：入力フォーム -->
+      <section class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-5" aria-label="シミュレーション条件入力">
+        <!-- モード切り替えタブ -->
+        <div class="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl">
+          <button type="button" id="modeTabForward" class="text-xs font-bold py-2 px-2 rounded-lg bg-white text-brand-600 shadow-sm transition-all">
+            借入金額から計算
+          </button>
+          <button type="button" id="modeTabReverse" class="text-xs font-bold py-2 px-2 rounded-lg text-slate-600 hover:text-slate-900 transition-all">
+            毎回の返済額から計算
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <h2 id="formSectionTitle" class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+            <span class="w-1.5 h-4 bg-brand-600 rounded-full"></span>
+            借入条件
+          </h2>
+          <span class="text-[11px] text-slate-400">全角数字は自動変換されます</span>
+        </div>
+
+        <!-- 共通：返済開始月 -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="inputStartMonth" class="text-xs font-semibold text-slate-700">返済開始月</label>
+            <input type="month" id="inputStartMonth"
+              class="text-sm font-bold text-slate-900 border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 tabular-nums">
+          </div>
+          <p class="text-[11px] text-slate-500">
+            予定完済年月：<span id="completionMonthLabel" class="font-semibold text-slate-700 tabular-nums">--</span>
+          </p>
+        </div>
+
+        <!-- 共通：ボーナス月（年2回） -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-slate-700">ボーナス月（年2回）</span>
+            <div class="flex items-center gap-1.5">
+              <select id="inputBonusMonth1" aria-label="ボーナス月1回目"
+                class="text-xs font-bold text-slate-900 border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 tabular-nums">
+              </select>
+              <span class="text-xs text-slate-400">/</span>
+              <select id="inputBonusMonth2" aria-label="ボーナス月2回目"
+                class="text-xs font-bold text-slate-900 border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 tabular-nums">
+              </select>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500">
+            年1回のみにしたい場合は同じ月を選択してください。
+          </p>
+        </div>
+
+        <!-- ========== 1. 従来モード（借入金額から計算） ========== -->
+        <div id="panelForward" class="space-y-5">
+          <!-- 1. 借入金額（万円） -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="inputAmount" class="text-xs font-semibold text-slate-700">借入金額</label>
+              <div class="flex items-center gap-1.5">
+                <input type="text" inputmode="decimal" id="inputAmount" value="3500"
+                  class="w-28 text-right text-sm font-bold text-slate-900 border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 tabular-nums">
+                <span class="text-xs font-medium text-slate-600">万円</span>
+              </div>
+            </div>
+            <input type="range" id="rangeAmount" min="100" max="15000" step="10" value="3500" class="w-full">
+            <div class="flex justify-between text-[11px] text-slate-400 tabular-nums">
+              <span>100万円</span>
+              <span>5,000万円</span>
+              <span>1億円+</span>
+            </div>
+          </div>
+
+          <!-- 2. 返済期間（年） -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="inputYears" class="text-xs font-semibold text-slate-700">返済期間</label>
+              <div class="flex items-center gap-1.5">
+                <input type="text" inputmode="numeric" id="inputYears" value="35"
+                  class="w-20 text-right text-sm font-bold text-slate-900 border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 tabular-nums">
+                <span class="text-xs font-medium text-slate-600">年（<span id="totalMonthsLabel">420</span>回）</span>
+              </div>
+            </div>
+            <input type="range" id="rangeYears" min="1" max="50" step="1" value="35" class="w-full">
+            <div class="flex justify-between text-[11px] text-slate-400 tabular-nums">
+              <span>1年</span>
+              <span>25年</span>
+              <span>50年</span>
+            </div>
+          </div>
+
+          <!-- 3. 金利（年利%） -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="inputRate" class="text-xs font-semibold text-slate-700">金利（年利）</label>
+              <div class="flex items-center gap-1.5">
+                <input type="text" inputmode="decimal" id="inputRate" value="0.75"
+                  class="w-24 text-right text-sm font-bold text-slate-900 border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 tabular-nums">
+                <span class="text-xs font-medium text-slate-600">%</span>
+              </div>
+            </div>
+            <input type="range" id="rangeRate" min="0" max="10" step="0.01" value="0.75" class="w-full">
+            <div class="flex justify-between text-[11px] text-slate-400 tabular-nums">
+              <span>0.00%</span>
+              <span>5.00%</span>
+              <span>10.00%</span>
+            </div>
+          </div>
+
+          <!-- 4. 返済方式 -->
+          <div class="space-y-2">
+            <span class="block text-xs font-semibold text-slate-700">返済方式</span>
+            <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+              <label class="cursor-pointer">
+                <input type="radio" name="repaymentMethod" value="equal-pi" class="sr-only peer" checked>
+                <div class="text-center text-xs font-semibold py-2 rounded-lg text-slate-600 peer-checked:bg-white peer-checked:text-brand-600 peer-checked:shadow-sm transition-all">
+                  元利均等返済
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="repaymentMethod" value="equal-p" class="sr-only peer">
+                <div class="text-center text-xs font-semibold py-2 rounded-lg text-slate-600 peer-checked:bg-white peer-checked:text-brand-600 peer-checked:shadow-sm transition-all">
+                  元金均等返済
+                </div>
+              </label>
+            </div>
+            <p id="methodHint" class="text-[11px] text-slate-500 leading-relaxed">
+              毎月の返済額（元金＋利息）が一定で、返済計画が立てやすい方式です。
+            </p>
+          </div>
+
+          <!-- 5. ボーナス返済（任意） -->
+          <div class="pt-3 border-t border-slate-100 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label for="inputBonusPrincipal" class="text-xs font-semibold text-slate-700">
+                ボーナス返済分元金 <span class="text-[10px] font-normal text-slate-400">（任意）</span>
+              </label>
+              <div class="flex items-center gap-1.5">
+                <input type="text" inputmode="decimal" id="inputBonusPrincipal" value="0"
+                  class="w-24 text-right text-sm font-bold text-slate-900 border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 tabular-nums">
+                <span class="text-xs font-medium text-slate-600">万円</span>
+              </div>
+            </div>
+            <p id="bonusForwardHint" class="text-[11px] text-slate-500 leading-relaxed">
+              設定したボーナス月に加算返済する借入元金の総額です（借入総額の50%まで推奨）。
+            </p>
+            <div id="bonusWarning" class="hidden text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+              ボーナス返済分元金が借入金額を超えないよう自動調整して計算しています。
+            </div>
+          </div>
+        </div>
+
+        <!-- ========== 2. 逆算モード（毎回の返済額から計算） ========== -->
+        <div id="panelReverse" class="space-y-5 hidden">
+          <!-- サブモード選択（A. 借入可能額を調べる / B. 返済期間を調べる） -->
+          <div class="space-y-2">
+            <span class="block text-xs font-semibold text-slate-700">計算する項目</span>
+            <div class="grid grid-cols-1 gap-2">
+              <label class="cursor-pointer">
+                <input type="radio" name="reverseSubMode" value="borrow-limit" class="sr-only peer" checked>
+                <div class="flex items-center justify-between px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 peer-checked:border-brand-500 peer-checked:bg-brand-50 peer-checked:text-brand-700 transition-all">
+                  <span>A. 借入可能額を調べる</span>
+                  <span class="text-[10px] font-normal opacity-80">返済額・期間から逆算</span>
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="reverseSubMode" value="repay-term" class="sr-only peer">
+                <div class="flex items-center justify-between px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 peer-checked:border-brand-500 peer-checked:bg-brand-50 peer-checked:text-brand-700 transition-all">
+                  <span>B. 返済期間を調べる</span>
+                  <span class="text-[10px] font-normal opacity-80">借入額・返済額から逆算</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Bのみ表示：借入金額（万円） -->
+          <div id="revFieldAmount" class="space-y-2 hidden">
+            <div class="flex items-center justify-between">
+              <label for="inputRevAmount" class="text-xs font-semibold text-slate-700">借入金額</label>
+              <div class="flex items-center gap-1.5">
+                <input type="text" inputmode="decimal" id="inputRevAmount" value="3000"
+                  class="w-28 text-right text-sm font-bold text-slate-900 border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 tabular-nums">
+                <span class="text-xs font-medium text-slate-600">万円</span>
+              </div>
+            </div>
+            <input type="range" id="rangeRevAmount" min="10" max="15000" step="10" value="3000" class="w-full">
+            <div class="flex justify-between text-[11px] text-slate-400 tabular-nums">
+              <span>10万円</span>
+              <span>5,000万円</span>
+              <span>1億円+</span>
+            </div>
+          </div>
+
+          <!-- A・B共通：毎回の返済額（円） -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="inputRevMonthly" class="text-xs font-semibold text-slate-700">毎回の返済額（毎月）</label>
+              <div class="flex items-center gap-1.5">
+                <input type="text" inputmode="numeric" id="inputRevMonthly" value="100000"
+                  class="w-28 text-right text-sm font-bold text-slate-900 border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 tabular-nums">
+                <span class="text-xs font-medium text-slate-600">円</span>
+              </div>
+            </div>
+            <input type="range" id="rangeRevMonthly" min="10000" max="500000" step="1000" value="100000" class="w-full">
+            <div class="flex justify-between text-[11px] text-slate-400 tabular-nums">
+              <span>1万円</span>
+              <span>25万円</span>
+              <span>50万円</span>
+            </div>
+          </div>
+
+          <!-- Aのみ表示：返済期間（年） -->
+          <div id="revFieldYears" class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="inputRevYears" class="text-xs font-semibold text-slate-700">返済期間</label>
+              <div class="flex items-center gap-1.5">
+                <input type="text" inputmode="numeric" id="inputRevYears" value="35"
+                  class="w-20 text-right text-sm font-bold text-slate-900 border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 tabular-nums">
+                <span class="text-xs font-medium text-slate-600">年（<span id="revTotalMonthsLabel">420</span>回）</span>
+              </div>
+            </div>
+            <input type="range" id="rangeRevYears" min="1" max="50" step="1" value="35" class="w-full">
+            <div class="flex justify-between text-[11px] text-slate-400 tabular-nums">
+              <span>1年</span>
+              <span>25年</span>
+              <span>50年</span>
+            </div>
+          </div>
+
+          <!-- A・B共通：金利（年利%） -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="inputRevRate" class="text-xs font-semibold text-slate-700">金利（年利）</label>
+              <div class="flex items-center gap-1.5">
+                <input type="text" inputmode="decimal" id="inputRevRate" value="0.75"
+                  class="w-24 text-right text-sm font-bold text-slate-900 border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 tabular-nums">
+                <span class="text-xs font-medium text-slate-600">%</span>
+              </div>
+            </div>
+            <input type="range" id="rangeRevRate" min="0" max="10" step="0.01" value="0.75" class="w-full">
+            <div class="flex justify-between text-[11px] text-slate-400 tabular-nums">
+              <span>0.00%</span>
+              <span>5.00%</span>
+              <span>10.00%</span>
+            </div>
+          </div>
+
+          <!-- A・B共通：ボーナス返済額（1回あたり加算額・任意） -->
+          <div class="pt-3 border-t border-slate-100 space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="inputRevBonusPayment" class="text-xs font-semibold text-slate-700">
+                ボーナス返済額 <span class="text-[10px] font-normal text-slate-400">（1回加算・任意）</span>
+              </label>
+              <div class="flex items-center gap-1.5">
+                <input type="text" inputmode="numeric" id="inputRevBonusPayment" value="0"
+                  class="w-28 text-right text-sm font-bold text-slate-900 border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 tabular-nums">
+                <span class="text-xs font-medium text-slate-600">円</span>
+              </div>
+            </div>
+            <p id="bonusReverseHint" class="text-[11px] text-slate-500 leading-relaxed">
+              設定したボーナス月に毎回の返済額へ上乗せして支払う金額です（元利均等で試算）。
+            </p>
+          </div>
+
+          <!-- 逆算エラーメッセージ表示枠 -->
+          <div id="reverseErrorBanner" class="hidden text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3 flex items-start gap-2">
+            <svg class="w-4 h-4 shrink-0 mt-0.5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+            <span id="reverseErrorText">エラーメッセージ</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右カラム：計算結果サマリー & グラフ -->
+      <section class="lg:col-span-8 space-y-5" aria-label="計算結果とグラフ">
+
+        <!-- サマリーカード -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+          <!-- メイン強調カード（モードに応じて「毎月の返済額」「借入可能額」「返済期間」を表示） -->
+          <div class="bg-brand-600 text-white rounded-2xl p-4 shadow-sm flex flex-col justify-between sm:col-span-2 xl:col-span-2">
+            <div class="flex items-center justify-between">
+              <span id="primaryCardLabel" class="text-xs font-medium text-blue-100">毎月の返済額</span>
+              <span id="badgeMethod" class="text-[10px] font-semibold bg-white/15 px-2 py-0.5 rounded-full">元利均等</span>
+            </div>
+            <div class="mt-2">
+              <div id="resMonthly" class="text-2xl sm:text-3xl font-bold tracking-tight tabular-nums">
+                94,769<span class="text-sm font-medium ml-1">円</span>
+              </div>
+              <div id="resMonthlySub" class="text-[11px] text-blue-100 mt-1 tabular-nums hidden">
+                最終回返済額: -- 円
+              </div>
+            </div>
+          </div>
+
+          <!-- 総返済額 -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
+            <span class="text-xs font-semibold text-slate-500">総返済額</span>
+            <div class="mt-2">
+              <div id="resTotalPayment" class="text-lg sm:text-xl font-bold text-slate-900 tabular-nums">
+                3,980.3<span class="text-xs font-medium text-slate-500 ml-0.5">万円</span>
+              </div>
+              <div id="resTotalPaymentExact" class="text-[11px] text-slate-400 tabular-nums mt-0.5">
+                39,803,146 円
+              </div>
+            </div>
+          </div>
+
+          <!-- 利息総額 -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
+            <span class="text-xs font-semibold text-slate-500">利息総額</span>
+            <div class="mt-2">
+              <div id="resTotalInterest" class="text-lg sm:text-xl font-bold text-orangeAccent tabular-nums">
+                480.3<span class="text-xs font-medium text-slate-500 ml-0.5">万円</span>
+              </div>
+              <div id="resTotalInterestExact" class="text-[11px] text-slate-400 tabular-nums mt-0.5">
+                4,803,146 円（元金比 13.7%）
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 補足サマリーストリップ（逆算モード時や全体把握用） -->
+        <div id="extraSummaryStrip" class="hidden grid-cols-3 gap-3 bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-center shadow-sm">
+          <div>
+            <div class="text-[10px] font-medium text-slate-400">借入金額</div>
+            <div id="stripPrincipal" class="text-xs sm:text-sm font-bold text-slate-800 tabular-nums mt-0.5">-- 万円</div>
+          </div>
+          <div class="border-x border-slate-100">
+            <div class="text-[10px] font-medium text-slate-400">毎回の返済額</div>
+            <div id="stripMonthly" class="text-xs sm:text-sm font-bold text-slate-800 tabular-nums mt-0.5">-- 円</div>
+          </div>
+          <div>
+            <div class="text-[10px] font-medium text-slate-400">返済期間</div>
+            <div id="stripTerm" class="text-xs sm:text-sm font-bold text-slate-800 tabular-nums mt-0.5">-- 年 -- ヶ月</div>
+          </div>
+        </div>
+
+        <!-- ボーナス月返済額バナー（設定時のみ表示） -->
+        <div id="bonusResultBanner" class="hidden bg-teal-50 border border-teal-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-tealAccent"></span>
+            <span id="bonusBannerLabel" class="text-xs font-semibold text-teal-900">ボーナス月の返済額（毎月返済＋加算額）</span>
+          </div>
+          <div class="text-right">
+            <span id="resBonusTotal" class="text-base font-bold text-teal-800 tabular-nums">-- 円</span>
+            <span id="resBonusAddOnly" class="text-[11px] text-teal-700 ml-2 tabular-nums">（加算分: -- 円）</span>
+          </div>
+        </div>
+
+        <!-- グラフエリア -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <!-- ドーナツグラフ：元金と利息の内訳 -->
+          <div class="md:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col">
+            <h3 class="text-xs font-bold text-slate-800 mb-3">元金と利息の内訳</h3>
+            <div class="relative h-52 w-full flex items-center justify-center">
+              <canvas id="donutChart"></canvas>
+              <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span class="text-[10px] text-slate-400 font-medium">利息割合</span>
+                <span id="donutCenterPct" class="text-lg font-bold text-slate-800 tabular-nums">12.1%</span>
+              </div>
+            </div>
+            <div class="mt-3 pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-sm bg-brand-600"></span>
+                <span class="text-slate-600">元金</span>
+                <span id="legendPrincipalPct" class="ml-auto font-semibold text-slate-800 tabular-nums">87.9%</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-sm bg-orangeAccent"></span>
+                <span class="text-slate-600">利息</span>
+                <span id="legendInterestPct" class="ml-auto font-semibold text-slate-800 tabular-nums">12.1%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 複合グラフ：残高推移・年別返済額 -->
+          <div class="md:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-xs font-bold text-slate-800">残高推移・年別返済額</h3>
+              <div class="flex items-center gap-3 text-[10px] text-slate-500">
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-brand-600"></span>元金</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-orangeAccent"></span>利息</span>
+                <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-tealAccent"></span>残高</span>
+              </div>
+            </div>
+            <div class="relative h-56 w-full">
+              <canvas id="scheduleChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 下部セクション：返済予定表（償還表） -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden" aria-label="返済予定表">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <h2 class="text-sm font-bold text-slate-900">返済予定表（償還表）</h2>
+          <!-- 年別 / 月別 タブ切り替え -->
+          <div class="inline-flex bg-slate-100 p-0.5 rounded-lg">
+            <button type="button" id="tabYearly" class="px-3 py-1 text-xs font-semibold rounded-md bg-white text-brand-600 shadow-sm transition-all">
+              年別
+            </button>
+            <button type="button" id="tabMonthly" class="px-3 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-all">
+              月別
+            </button>
+          </div>
+        </div>
+
+        <button type="button" id="btnDownloadCsv" class="inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-tealAccent hover:bg-teal-700 px-3.5 py-2 rounded-lg shadow-sm transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+          </svg>
+          CSVダウンロード（UTF-8）
+        </button>
+      </div>
+
+      <!-- テーブルコンテナ -->
+      <div class="overflow-x-auto max-h-96 overflow-y-auto custom-scrollbar">
+        <table class="w-full text-right text-xs border-collapse">
+          <thead class="bg-slate-50 text-slate-600 font-semibold sticky top-0 z-10 border-b border-slate-200">
+            <tr>
+              <th id="thPeriod" class="py-2.5 px-4 text-left whitespace-nowrap">返済年</th>
+              <th class="py-2.5 px-4 whitespace-nowrap">返済額合計</th>
+              <th class="py-2.5 px-4 whitespace-nowrap text-brand-700">元金充当額</th>
+              <th class="py-2.5 px-4 whitespace-nowrap text-orange-600">利息充当額</th>
+              <th class="py-2.5 px-4 whitespace-nowrap">返済後残高</th>
+            </tr>
+          </thead>
+          <tbody id="scheduleTableBody" class="divide-y divide-slate-100 tabular-nums text-slate-700">
+            <!-- JSで描画 -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 免責事項 -->
+    <footer class="text-center text-[11px] text-slate-400 pb-6">
+      ※本シミュレーション結果は概算です。実際の返済額は金融機関の端数処理や金利変動、諸費用等により異なる場合があります。
+    </footer>
+  </main>
+
+  <script>
+    /**
+     * 全角数字・記号を半角に正規化し、不要な文字を除去して数値文字列を返す
+     */
+    function normalizeNumberInput(str, allowDecimal = true) {
+      if (typeof str !== 'string') return '';
+      let s = str.replace(/[０-９．]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+      s = s.replace(allowDecimal ? /[^0-9.]/g : /[^0-9]/g, '');
+      if (allowDecimal) {
+        const parts = s.split('.');
+        if (parts.length > 2) {
+          s = parts[0] + '.' + parts.slice(1).join('');
+        }
+      }
+      return s;
+    }
+
+    /**
+     * 数値を3桁カンマ区切りにフォーマット
+     */
+    const fmt = (num) => Math.round(num).toLocaleString('ja-JP');
+    const fmtMan = (yen) => (yen / 10000).toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+    /**
+     * 現在のYYYY-MM文字列を取得
+     */
+    function getCurrentYearMonth() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      return `${y}-${m}`;
+    }
+
+    /**
+     * YYYY-MM を { year, month } にパース（不正時は現在年月）
+     */
+    function parseYearMonth(ymStr) {
+      const match = /^(\d{4})-(\d{2})$/.exec(ymStr || '');
+      if (!match) {
+        const now = new Date();
+        return { year: now.getFullYear(), month: now.getMonth() + 1 };
+      }
+      const year = parseInt(match[1], 10);
+      const month = Math.min(12, Math.max(1, parseInt(match[2], 10)));
+      return { year, month };
+    }
+
+    /**
+     * 開始年月から offsetMonths ヶ月後の { year, month, label, ym } を返す
+     */
+    function addMonthsToYearMonth(startYM, offsetMonths) {
+      const totalIndex = (startYM.year * 12 + (startYM.month - 1)) + offsetMonths;
+      const year = Math.floor(totalIndex / 12);
+      const month = (totalIndex % 12) + 1;
+      const ym = `${year}-${String(month).padStart(2, '0')}`;
+      const label = `${year}年${month}月`;
+      return { year, month, ym, label };
+    }
+
+    /**
+     * 設定されたボーナス月（重複排除・ソート済みの配列）を取得
+     */
+    function getBonusMonths() {
+      const m1 = parseInt(els.inputBonusMonth1.value, 10) || 6;
+      const m2 = parseInt(els.inputBonusMonth2.value, 10) || 12;
+      return Array.from(new Set([m1, m2])).sort((a, b) => a - b);
+    }
+
+    /**
+     * 期間内に該当するボーナス月の回数（カレンダー基準）を数える
+     */
+    function countBonusOccurrences(startYM, totalMonths, bonusMonths) {
+      if (bonusMonths.length === 0) return 0;
+      let count = 0;
+      for (let m = 1; m <= totalMonths; m++) {
+        const cal = addMonthsToYearMonth(startYM, m - 1);
+        if (bonusMonths.includes(cal.month)) count++;
+      }
+      return count;
+    }
+
+    // アプリの状態管理
+    const state = {
+      mode: 'forward', // 'forward' | 'reverse'
+      reverseSubMode: 'borrow-limit', // 'borrow-limit' | 'repay-term'
+      currentTab: 'yearly', // 'yearly' | 'monthly'
+      monthlySchedule: [],
+      yearlySchedule: [],
+      donutChart: null,
+      scheduleChart: null,
+    };
+
+    // DOM要素の取得
+    const els = {
+      modeTabForward: document.getElementById('modeTabForward'),
+      modeTabReverse: document.getElementById('modeTabReverse'),
+      formSectionTitle: document.getElementById('formSectionTitle'),
+      panelForward: document.getElementById('panelForward'),
+      panelReverse: document.getElementById('panelReverse'),
+
+      inputStartMonth: document.getElementById('inputStartMonth'),
+      completionMonthLabel: document.getElementById('completionMonthLabel'),
+      inputBonusMonth1: document.getElementById('inputBonusMonth1'),
+      inputBonusMonth2: document.getElementById('inputBonusMonth2'),
+
+      inputAmount: document.getElementById('inputAmount'),
+      rangeAmount: document.getElementById('rangeAmount'),
+      inputYears: document.getElementById('inputYears'),
+      rangeYears: document.getElementById('rangeYears'),
+      totalMonthsLabel: document.getElementById('totalMonthsLabel'),
+      inputRate: document.getElementById('inputRate'),
+      rangeRate: document.getElementById('rangeRate'),
+      inputBonusPrincipal: document.getElementById('inputBonusPrincipal'),
+      bonusForwardHint: document.getElementById('bonusForwardHint'),
+      bonusWarning: document.getElementById('bonusWarning'),
+      methodHint: document.getElementById('methodHint'),
+      badgeMethod: document.getElementById('badgeMethod'),
+      btnReset: document.getElementById('btnReset'),
+
+      // 逆算モード用
+      revFieldAmount: document.getElementById('revFieldAmount'),
+      inputRevAmount: document.getElementById('inputRevAmount'),
+      rangeRevAmount: document.getElementById('rangeRevAmount'),
+      inputRevMonthly: document.getElementById('inputRevMonthly'),
+      rangeRevMonthly: document.getElementById('rangeRevMonthly'),
+      revFieldYears: document.getElementById('revFieldYears'),
+      inputRevYears: document.getElementById('inputRevYears'),
+      rangeRevYears: document.getElementById('rangeRevYears'),
+      revTotalMonthsLabel: document.getElementById('revTotalMonthsLabel'),
+      inputRevRate: document.getElementById('inputRevRate'),
+      rangeRevRate: document.getElementById('rangeRevRate'),
+      inputRevBonusPayment: document.getElementById('inputRevBonusPayment'),
+      bonusReverseHint: document.getElementById('bonusReverseHint'),
+      reverseErrorBanner: document.getElementById('reverseErrorBanner'),
+      reverseErrorText: document.getElementById('reverseErrorText'),
+
+      primaryCardLabel: document.getElementById('primaryCardLabel'),
+      resMonthly: document.getElementById('resMonthly'),
+      resMonthlySub: document.getElementById('resMonthlySub'),
+      resTotalPayment: document.getElementById('resTotalPayment'),
+      resTotalPaymentExact: document.getElementById('resTotalPaymentExact'),
+      resTotalInterest: document.getElementById('resTotalInterest'),
+      resTotalInterestExact: document.getElementById('resTotalInterestExact'),
+
+      extraSummaryStrip: document.getElementById('extraSummaryStrip'),
+      stripPrincipal: document.getElementById('stripPrincipal'),
+      stripMonthly: document.getElementById('stripMonthly'),
+      stripTerm: document.getElementById('stripTerm'),
+
+      bonusResultBanner: document.getElementById('bonusResultBanner'),
+      bonusBannerLabel: document.getElementById('bonusBannerLabel'),
+      resBonusTotal: document.getElementById('resBonusTotal'),
+      resBonusAddOnly: document.getElementById('resBonusAddOnly'),
+
+      donutCenterPct: document.getElementById('donutCenterPct'),
+      legendPrincipalPct: document.getElementById('legendPrincipalPct'),
+      legendInterestPct: document.getElementById('legendInterestPct'),
+
+      tabYearly: document.getElementById('tabYearly'),
+      tabMonthly: document.getElementById('tabMonthly'),
+      thPeriod: document.getElementById('thPeriod'),
+      scheduleTableBody: document.getElementById('scheduleTableBody'),
+      btnDownloadCsv: document.getElementById('btnDownloadCsv'),
+    };
+
+    /**
+     * ボーナス月セレクト（1〜12月）を初期化
+     */
+    function initBonusMonthSelects() {
+      const options = Array.from({ length: 12 }, (_, i) => {
+        const m = i + 1;
+        return `<option value="${m}">${m}月</option>`;
+      }).join('');
+      els.inputBonusMonth1.innerHTML = options;
+      els.inputBonusMonth2.innerHTML = options;
+      els.inputBonusMonth1.value = '6';
+      els.inputBonusMonth2.value = '12';
+    }
+
+    /**
+     * 元利均等／元金均等のサブスケジュールを計算
+     */
+    function calcSubSchedule(principal, annualRate, totalPeriods, paymentsPerYear, method) {
+      if (principal <= 0 || totalPeriods <= 0) return [];
+      const r = (annualRate / 100) / paymentsPerYear;
+      const schedule = [];
+      let balance = principal;
+
+      if (method === 'equal-pi') {
+        const payment = r === 0
+          ? principal / totalPeriods
+          : principal * (r * Math.pow(1 + r, totalPeriods)) / (Math.pow(1 + r, totalPeriods) - 1);
+
+        for (let i = 1; i <= totalPeriods; i++) {
+          const interest = balance * r;
+          let principalPaid = payment - interest;
+          let actualPayment = payment;
+          if (i === totalPeriods || principalPaid > balance) {
+            principalPaid = balance;
+            actualPayment = principalPaid + interest;
+          }
+          balance = Math.max(0, balance - principalPaid);
+          schedule.push({
+            period: i,
+            payment: actualPayment,
+            principal: principalPaid,
+            interest,
+            balance
+          });
+        }
+      } else {
+        const basePrincipal = principal / totalPeriods;
+        for (let i = 1; i <= totalPeriods; i++) {
+          const interest = balance * r;
+          const principalPaid = (i === totalPeriods) ? balance : Math.min(basePrincipal, balance);
+          const actualPayment = principalPaid + interest;
+          balance = Math.max(0, balance - principalPaid);
+          schedule.push({
+            period: i,
+            payment: actualPayment,
+            principal: principalPaid,
+            interest,
+            balance
+          });
+        }
+      }
+      return schedule;
+    }
+
+    /**
+     * 元利均等：1回あたり返済額・金利・回数から借入可能元金を逆算
+     */
+    function calcPresentValue(payment, annualRate, periods, paymentsPerYear) {
+      if (payment <= 0 || periods <= 0) return 0;
+      const r = (annualRate / 100) / paymentsPerYear;
+      if (r === 0) return payment * periods;
+      return payment * (1 - Math.pow(1 + r, -periods)) / r;
+    }
+
+    /**
+     * 月次スケジュールを年次（暦年）に集計
+     */
+    function aggregateYearly(monthlySchedule) {
+      const map = new Map();
+      for (const r of monthlySchedule) {
+        const calYear = r.calYear;
+        if (!map.has(calYear)) {
+          map.set(calYear, {
+            year: calYear,
+            payment: 0,
+            principal: 0,
+            interest: 0,
+            balance: r.balance,
+            monthsCount: 0
+          });
+        }
+        const entry = map.get(calYear);
+        entry.payment += r.payment;
+        entry.principal += r.principal;
+        entry.interest += r.interest;
+        entry.balance = r.balance;
+        entry.monthsCount += 1;
+      }
+      return Array.from(map.values());
+    }
+
+    /**
+     * 毎月分とボーナス分のスケジュールを統合（返済開始月・ボーナス月を反映）
+     */
+    function mergeSchedules(regularSched, bonusSched, totalMonths, bonusPrincipal, startYM, bonusMonths) {
+      const monthlySchedule = [];
+      let totalPayment = 0;
+      let totalInterest = 0;
+      let bonusCursor = 0;
+
+      for (let m = 1; m <= totalMonths; m++) {
+        const cal = addMonthsToYearMonth(startYM, m - 1);
+        const reg = regularSched[m - 1] || { payment: 0, principal: 0, interest: 0, balance: 0 };
+        const isBonusMonth = bonusPrincipal > 0 && bonusMonths.includes(cal.month) && bonusCursor < bonusSched.length;
+        const bon = isBonusMonth
+          ? bonusSched[bonusCursor]
+          : { payment: 0, principal: 0, interest: 0, balance: 0 };
+
+        if (isBonusMonth) {
+          bonusCursor += 1;
+        }
+
+        let currentBonusBalance = 0;
+        if (bonusPrincipal > 0) {
+          if (bonusCursor === 0) {
+            currentBonusBalance = bonusPrincipal;
+          } else {
+            currentBonusBalance = bonusSched[bonusCursor - 1].balance;
+          }
+        }
+
+        const combinedPayment = reg.payment + bon.payment;
+        const combinedPrincipal = reg.principal + bon.principal;
+        const combinedInterest = reg.interest + bon.interest;
+        const combinedBalance = reg.balance + currentBonusBalance;
+
+        totalPayment += combinedPayment;
+        totalInterest += combinedInterest;
+
+        monthlySchedule.push({
+          month: m,
+          year: Math.ceil(m / 12),
+          monthOfYear: ((m - 1) % 12) + 1,
+          calYear: cal.year,
+          calMonth: cal.month,
+          calYM: cal.ym,
+          calLabel: cal.label,
+          isBonus: isBonusMonth && bon.payment > 0,
+          payment: combinedPayment,
+          regularPayment: reg.payment,
+          bonusPayment: bon.payment,
+          principal: combinedPrincipal,
+          interest: combinedInterest,
+          balance: combinedBalance
+        });
+      }
+
+      const yearlySchedule = aggregateYearly(monthlySchedule);
+      return { monthlySchedule, yearlySchedule, totalPayment, totalInterest };
+    }
+
+    /**
+     * 逆算モードの計算処理
+     */
+    function calculateReverseMode() {
+      const startYM = parseYearMonth(els.inputStartMonth.value);
+      const bonusMonths = getBonusMonths();
+      const subMode = state.reverseSubMode;
+      const monthlyPayment = Math.max(0, parseFloat(els.inputRevMonthly.value) || 0);
+      const bonusAddPayment = Math.max(0, parseFloat(els.inputRevBonusPayment.value) || 0);
+      const rate = Math.max(0, parseFloat(els.inputRevRate.value) || 0);
+      const monthlyRate = (rate / 100) / 12;
+
+      const bonusLabelText = bonusMonths.map(m => `${m}月`).join('・');
+      els.bonusBannerLabel.textContent = `ボーナス月（${bonusLabelText}）の返済額（毎月返済＋加算額）`;
+
+      els.reverseErrorBanner.classList.add('hidden');
+      els.extraSummaryStrip.classList.remove('hidden');
+      els.extraSummaryStrip.classList.add('grid');
+      els.badgeMethod.textContent = '元利均等・逆算';
+
+      if (subMode === 'borrow-limit') {
+        const years = Math.min(50, Math.max(1, parseInt(els.inputRevYears.value, 10) || 1));
+        const totalMonths = years * 12;
+        const totalBonusPeriods = countBonusOccurrences(startYM, totalMonths, bonusMonths);
+        els.revTotalMonthsLabel.textContent = totalMonths.toLocaleString('ja-JP');
+
+        const regularPrincipal = Math.floor(calcPresentValue(monthlyPayment, rate, totalMonths, 12));
+        const bonusPrincipal = totalBonusPeriods > 0
+          ? Math.floor(calcPresentValue(bonusAddPayment, rate, totalBonusPeriods, bonusMonths.length || 2))
+          : 0;
+        const totalPrincipal = regularPrincipal + bonusPrincipal;
+
+        const regularSched = calcSubSchedule(regularPrincipal, rate, totalMonths, 12, 'equal-pi');
+        const bonusSched = calcSubSchedule(bonusPrincipal, rate, totalBonusPeriods, bonusMonths.length || 2, 'equal-pi');
+
+        const { monthlySchedule, yearlySchedule, totalPayment, totalInterest } =
+          mergeSchedules(regularSched, bonusSched, totalMonths, bonusPrincipal, startYM, bonusMonths);
+
+        state.monthlySchedule = monthlySchedule;
+        state.yearlySchedule = yearlySchedule;
+
+        const lastRow = monthlySchedule[monthlySchedule.length - 1];
+        els.completionMonthLabel.textContent = lastRow ? lastRow.calLabel : '--';
+
+        els.primaryCardLabel.textContent = '借入可能額（試算結果）';
+        els.resMonthly.innerHTML = `${fmtMan(totalPrincipal)}<span class="text-sm font-medium ml-1">万円</span>`;
+        els.resMonthlySub.textContent = `${fmt(totalPrincipal)} 円（毎月元金分: ${fmtMan(regularPrincipal)}万円${bonusPrincipal > 0 ? ` / ボーナス元金分: ${fmtMan(bonusPrincipal)}万円` : ''}）`;
+        els.resMonthlySub.classList.remove('hidden');
+
+        els.resTotalPayment.innerHTML = `${fmtMan(totalPayment)}<span class="text-xs font-medium text-slate-500 ml-0.5">万円</span>`;
+        els.resTotalPaymentExact.textContent = `${fmt(totalPayment)} 円`;
+
+        const interestRatio = totalPrincipal > 0 ? ((totalInterest / totalPrincipal) * 100).toFixed(1) : '0.0';
+        els.resTotalInterest.innerHTML = `${fmtMan(totalInterest)}<span class="text-xs font-medium text-slate-500 ml-0.5">万円</span>`;
+        els.resTotalInterestExact.textContent = `${fmt(totalInterest)} 円（元金比 ${interestRatio}%）`;
+
+        els.stripPrincipal.textContent = `${fmtMan(totalPrincipal)} 万円`;
+        els.stripMonthly.textContent = `${fmt(monthlyPayment)} 円`;
+        els.stripTerm.textContent = `${years}年（${totalMonths}回）`;
+
+        if (bonusAddPayment > 0) {
+          els.bonusResultBanner.classList.remove('hidden');
+          els.resBonusTotal.textContent = `${fmt(monthlyPayment + bonusAddPayment)} 円`;
+          els.resBonusAddOnly.textContent = `（加算分: ${fmt(bonusAddPayment)} 円）`;
+        } else {
+          els.bonusResultBanner.classList.add('hidden');
+        }
+
+        updateCharts(totalPrincipal, totalInterest, yearlySchedule);
+        renderTable();
+      } else {
+        const amountMan = Math.max(0, parseFloat(els.inputRevAmount.value) || 0);
+        const totalPrincipal = amountMan * 10000;
+
+        if (totalPrincipal <= 0) {
+          showReverseError('借入金額は0円より大きい値を入力してください。');
+          return;
+        }
+        if (monthlyPayment <= 0 && bonusAddPayment <= 0) {
+          showReverseError('毎回の返済額またはボーナス返済額を入力してください。');
+          return;
+        }
+
+        const firstMonthInterest = totalPrincipal * monthlyRate;
+        const avgMonthlyEquivalent = monthlyPayment + (bonusAddPayment * bonusMonths.length) / 12;
+        if (monthlyPayment <= firstMonthInterest && bonusAddPayment <= 0) {
+          showReverseError(`毎回の返済額（${fmt(monthlyPayment)}円）が初月利息（${fmt(firstMonthInterest)}円）以下のため、元金が減らず完済できません。`);
+          return;
+        }
+        if (avgMonthlyEquivalent <= firstMonthInterest) {
+          showReverseError(`月平均の返済額（${fmt(avgMonthlyEquivalent)}円）が初月利息（${fmt(firstMonthInterest)}円）以下のため完済できません。`);
+          return;
+        }
+
+        const maxMonths = 1200;
+        let balance = totalPrincipal;
+        const monthlySchedule = [];
+        let totalPayment = 0;
+        let totalInterest = 0;
+
+        for (let m = 1; m <= maxMonths; m++) {
+          const cal = addMonthsToYearMonth(startYM, m - 1);
+          const interest = balance * monthlyRate;
+          const isBonus = bonusMonths.includes(cal.month) && bonusAddPayment > 0;
+          const scheduledPay = monthlyPayment + (isBonus ? bonusAddPayment : 0);
+
+          let payment = scheduledPay;
+          let principalPaid = payment - interest;
+
+          if (principalPaid >= balance) {
+            principalPaid = balance;
+            payment = principalPaid + interest;
+          }
+
+          balance = Math.max(0, balance - principalPaid);
+          totalPayment += payment;
+          totalInterest += interest;
+
+          monthlySchedule.push({
+            month: m,
+            year: Math.ceil(m / 12),
+            monthOfYear: ((m - 1) % 12) + 1,
+            calYear: cal.year,
+            calMonth: cal.month,
+            calYM: cal.ym,
+            calLabel: cal.label,
+            isBonus,
+            payment,
+            regularPayment: isBonus ? Math.max(0, payment - bonusAddPayment) : payment,
+            bonusPayment: isBonus ? Math.min(payment, bonusAddPayment) : 0,
+            principal: principalPaid,
+            interest,
+            balance
+          });
+
+          if (balance <= 0.01) break;
+        }
+
+        if (balance > 0.01) {
+          showReverseError('返済期間が100年を超えるため、返済額を増やすか金利を下げてお試しください。');
+          return;
+        }
+
+        const totalMonths = monthlySchedule.length;
+        const yearsPart = Math.floor(totalMonths / 12);
+        const monthsPart = totalMonths % 12;
+
+        const yearlySchedule = aggregateYearly(monthlySchedule);
+        state.monthlySchedule = monthlySchedule;
+        state.yearlySchedule = yearlySchedule;
+
+        const lastRow = monthlySchedule[monthlySchedule.length - 1];
+        els.completionMonthLabel.textContent = lastRow ? lastRow.calLabel : '--';
+
+        els.primaryCardLabel.textContent = '完済までの返済期間';
+        const termText = yearsPart > 0
+          ? `${yearsPart}<span class="text-sm font-medium mx-1">年</span>${monthsPart > 0 ? `${monthsPart}<span class="text-sm font-medium ml-1">ヶ月</span>` : ''}`
+          : `${monthsPart}<span class="text-sm font-medium ml-1">ヶ月</span>`;
+        els.resMonthly.innerHTML = termText;
+        els.resMonthlySub.textContent = `総返済回数: ${totalMonths.toLocaleString('ja-JP')} 回（完済予定: ${lastRow ? lastRow.calLabel : '--'}）`;
+        els.resMonthlySub.classList.remove('hidden');
+
+        els.resTotalPayment.innerHTML = `${fmtMan(totalPayment)}<span class="text-xs font-medium text-slate-500 ml-0.5">万円</span>`;
+        els.resTotalPaymentExact.textContent = `${fmt(totalPayment)} 円`;
+
+        const interestRatio = totalPrincipal > 0 ? ((totalInterest / totalPrincipal) * 100).toFixed(1) : '0.0';
+        els.resTotalInterest.innerHTML = `${fmtMan(totalInterest)}<span class="text-xs font-medium text-slate-500 ml-0.5">万円</span>`;
+        els.resTotalInterestExact.textContent = `${fmt(totalInterest)} 円（元金比 ${interestRatio}%）`;
+
+        els.stripPrincipal.textContent = `${fmtMan(totalPrincipal)} 万円`;
+        els.stripMonthly.textContent = `${fmt(monthlyPayment)} 円`;
+        els.stripTerm.textContent = `${yearsPart}年${monthsPart}ヶ月（${totalMonths}回）`;
+
+        if (bonusAddPayment > 0) {
+          els.bonusResultBanner.classList.remove('hidden');
+          els.resBonusTotal.textContent = `${fmt(monthlyPayment + bonusAddPayment)} 円`;
+          els.resBonusAddOnly.textContent = `（加算分: ${fmt(bonusAddPayment)} 円）`;
+        } else {
+          els.bonusResultBanner.classList.add('hidden');
+        }
+
+        updateCharts(totalPrincipal, totalInterest, yearlySchedule);
+        renderTable();
+      }
+    }
+
+    /**
+     * 逆算エラー表示＆結果クリア
+     */
+    function showReverseError(message) {
+      els.reverseErrorText.textContent = message;
+      els.reverseErrorBanner.classList.remove('hidden');
+      els.completionMonthLabel.textContent = '--';
+      els.primaryCardLabel.textContent = '計算できません';
+      els.resMonthly.innerHTML = `--`;
+      els.resMonthlySub.textContent = '条件を見直してください';
+      els.resMonthlySub.classList.remove('hidden');
+      els.resTotalPayment.innerHTML = `--`;
+      els.resTotalPaymentExact.textContent = `--`;
+      els.resTotalInterest.innerHTML = `--`;
+      els.resTotalInterestExact.textContent = `--`;
+      els.bonusResultBanner.classList.add('hidden');
+      els.stripPrincipal.textContent = `--`;
+      els.stripMonthly.textContent = `--`;
+      els.stripTerm.textContent = `--`;
+      state.monthlySchedule = [];
+      state.yearlySchedule = [];
+      updateCharts(0, 0, []);
+      renderTable();
+    }
+
+    /**
+     * メイン計算＆画面更新処理
+     */
+    function calculateAndRender() {
+      if (state.mode === 'reverse') {
+        calculateReverseMode();
+        return;
+      }
+
+      els.extraSummaryStrip.classList.add('hidden');
+      els.extraSummaryStrip.classList.remove('grid');
+      els.primaryCardLabel.textContent = '毎月の返済額';
+
+      const startYM = parseYearMonth(els.inputStartMonth.value);
+      const bonusMonths = getBonusMonths();
+      const bonusLabelText = bonusMonths.map(m => `${m}月`).join('・');
+      els.bonusBannerLabel.textContent = `ボーナス月（${bonusLabelText}）の返済額（毎月返済＋加算額）`;
+
+      const amountMan = Math.max(0, parseFloat(els.inputAmount.value) || 0);
+      const totalPrincipal = amountMan * 10000;
+      const years = Math.min(50, Math.max(1, parseInt(els.inputYears.value, 10) || 1));
+      const rate = Math.max(0, parseFloat(els.inputRate.value) || 0);
+      const method = document.querySelector('input[name="repaymentMethod"]:checked').value;
+
+      let bonusPrincipalMan = Math.max(0, parseFloat(els.inputBonusPrincipal.value) || 0);
+      if (bonusPrincipalMan > amountMan) {
+        bonusPrincipalMan = amountMan;
+        els.bonusWarning.classList.remove('hidden');
+      } else {
+        els.bonusWarning.classList.add('hidden');
+      }
+      const bonusPrincipal = bonusPrincipalMan * 10000;
+      const monthlyPrincipal = Math.max(0, totalPrincipal - bonusPrincipal);
+
+      const totalMonths = years * 12;
+      const totalBonusPeriods = countBonusOccurrences(startYM, totalMonths, bonusMonths);
+      els.totalMonthsLabel.textContent = totalMonths.toLocaleString('ja-JP');
+
+      if (method === 'equal-pi') {
+        els.badgeMethod.textContent = '元利均等';
+        els.methodHint.textContent = '毎月の返済額（元金＋利息）が一定で、返済計画が立てやすい方式です。';
+      } else {
+        els.badgeMethod.textContent = '元金均等';
+        els.methodHint.textContent = '毎月の元金返済額が一定。初回は負担が大きいですが、利息総額は少なくなります。';
+      }
+
+      const regularSched = calcSubSchedule(monthlyPrincipal, rate, totalMonths, 12, method);
+      const bonusSched = calcSubSchedule(bonusPrincipal, rate, totalBonusPeriods, bonusMonths.length || 2, method);
+
+      const { monthlySchedule, yearlySchedule, totalPayment, totalInterest } =
+        mergeSchedules(regularSched, bonusSched, totalMonths, bonusPrincipal, startYM, bonusMonths);
+
+      state.monthlySchedule = monthlySchedule;
+      state.yearlySchedule = yearlySchedule;
+
+      const lastRow = monthlySchedule[monthlySchedule.length - 1];
+      els.completionMonthLabel.textContent = lastRow ? lastRow.calLabel : '--';
+
+      const firstRegularPay = regularSched.length ? regularSched[0].payment : 0;
+      const lastRegularPay = regularSched.length ? regularSched[regularSched.length - 1].payment : 0;
+
+      if (method === 'equal-pi' || regularSched.length === 0) {
+        els.resMonthly.innerHTML = `${fmt(firstRegularPay)}<span class="text-sm font-medium ml-1">円</span>`;
+        els.resMonthlySub.classList.add('hidden');
+      } else {
+        els.resMonthly.innerHTML = `${fmt(firstRegularPay)}<span class="text-sm font-medium ml-1">円</span> <span class="text-sm font-normal text-blue-100">（初回）</span>`;
+        els.resMonthlySub.textContent = `最終回返済額: ${fmt(lastRegularPay)} 円`;
+        els.resMonthlySub.classList.remove('hidden');
+      }
+
+      els.resTotalPayment.innerHTML = `${fmtMan(totalPayment)}<span class="text-xs font-medium text-slate-500 ml-0.5">万円</span>`;
+      els.resTotalPaymentExact.textContent = `${fmt(totalPayment)} 円`;
+
+      const interestRatioVsPrincipal = totalPrincipal > 0 ? ((totalInterest / totalPrincipal) * 100).toFixed(1) : '0.0';
+      els.resTotalInterest.innerHTML = `${fmtMan(totalInterest)}<span class="text-xs font-medium text-slate-500 ml-0.5">万円</span>`;
+      els.resTotalInterestExact.textContent = `${fmt(totalInterest)} 円（元金比 ${interestRatioVsPrincipal}%）`;
+
+      if (bonusPrincipal > 0 && bonusSched.length > 0) {
+        const firstBonusAdd = bonusSched[0].payment;
+        els.bonusResultBanner.classList.remove('hidden');
+        els.resBonusTotal.textContent = `${fmt(firstRegularPay + firstBonusAdd)} 円`;
+        els.resBonusAddOnly.textContent = `（加算分: ${fmt(firstBonusAdd)} 円${method === 'equal-p' ? ' ※初回' : ''}）`;
+      } else {
+        els.bonusResultBanner.classList.add('hidden');
+      }
+
+      updateCharts(totalPrincipal, totalInterest, yearlySchedule);
+      renderTable();
+    }
+
+    /**
+     * Chart.js グラフの描画・更新
+     */
+    function updateCharts(totalPrincipal, totalInterest, yearlySchedule) {
+      const total = totalPrincipal + totalInterest;
+      const principalPct = total > 0 ? ((totalPrincipal / total) * 100).toFixed(1) : '0.0';
+      const interestPct = total > 0 ? ((totalInterest / total) * 100).toFixed(1) : '0.0';
+
+      els.donutCenterPct.textContent = `${interestPct}%`;
+      els.legendPrincipalPct.textContent = `${principalPct}%`;
+      els.legendInterestPct.textContent = `${interestPct}%`;
+
+      const donutCtx = document.getElementById('donutChart').getContext('2d');
+      if (state.donutChart) {
+        state.donutChart.data.datasets[0].data = [Math.round(totalPrincipal), Math.round(totalInterest)];
+        state.donutChart.update();
+      } else {
+        state.donutChart = new Chart(donutCtx, {
+          type: 'doughnut',
+          data: {
+            labels: ['元金', '利息'],
+            datasets: [{
+              data: [Math.round(totalPrincipal), Math.round(totalInterest)],
+              backgroundColor: ['#2563eb', '#f97316'],
+              borderWidth: 0,
+              hoverOffset: 4
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '72%',
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => `${ctx.label}: ${fmt(ctx.raw)} 円`
+                }
+              }
+            }
+          }
+        });
+      }
+
+      const labels = yearlySchedule.map(r => `${r.year}年`);
+      const principalsMan = yearlySchedule.map(r => Number((r.principal / 10000).toFixed(1)));
+      const interestsMan = yearlySchedule.map(r => Number((r.interest / 10000).toFixed(1)));
+      const balancesMan = yearlySchedule.map(r => Number((r.balance / 10000).toFixed(1)));
+
+      const schedCtx = document.getElementById('scheduleChart').getContext('2d');
+      if (state.scheduleChart) {
+        state.scheduleChart.data.labels = labels;
+        state.scheduleChart.data.datasets[0].data = principalsMan;
+        state.scheduleChart.data.datasets[1].data = interestsMan;
+        state.scheduleChart.data.datasets[2].data = balancesMan;
+        state.scheduleChart.update();
+      } else {
+        state.scheduleChart = new Chart(schedCtx, {
+          data: {
+            labels,
+            datasets: [
+              {
+                type: 'bar',
+                label: '元金（万円）',
+                data: principalsMan,
+                backgroundColor: '#2563eb',
+                stack: 'repayment',
+                borderRadius: 2,
+                yAxisID: 'y',
+              },
+              {
+                type: 'bar',
+                label: '利息（万円）',
+                data: interestsMan,
+                backgroundColor: '#f97316',
+                stack: 'repayment',
+                borderRadius: 2,
+                yAxisID: 'y',
+              },
+              {
+                type: 'line',
+                label: '残高（万円）',
+                data: balancesMan,
+                borderColor: '#0d9488',
+                backgroundColor: 'rgba(13, 148, 136, 0.1)',
+                borderWidth: 2,
+                pointRadius: 0,
+                pointHoverRadius: 4,
+                tension: 0.25,
+                yAxisID: 'y1',
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => `${ctx.dataset.label}: ${ctx.raw.toLocaleString('ja-JP')} 万円`
+                }
+              }
+            },
+            scales: {
+              x: {
+                stacked: true,
+                grid: { display: false },
+                ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 10, font: { size: 10 } }
+              },
+              y: {
+                stacked: true,
+                position: 'left',
+                grid: { color: '#f1f5f9' },
+                ticks: { font: { size: 10 }, callback: v => `${v}万` }
+              },
+              y1: {
+                position: 'right',
+                grid: { display: false },
+                ticks: { font: { size: 10 }, callback: v => `${v}万` }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    /**
+     * 返済予定表（年別／月別）の描画
+     */
+    function renderTable() {
+      const tbody = els.scheduleTableBody;
+      let html = '';
+
+      if (state.currentTab === 'yearly') {
+        els.thPeriod.textContent = '返済年';
+        for (const r of state.yearlySchedule) {
+          html += `
+            <tr class="hover:bg-slate-50 transition-colors">
+              <td class="py-2.5 px-4 text-left font-medium text-slate-900 whitespace-nowrap">${r.year}年</td>
+              <td class="py-2.5 px-4 font-semibold text-slate-900 whitespace-nowrap">${fmt(r.payment)} 円</td>
+              <td class="py-2.5 px-4 text-brand-700 whitespace-nowrap">${fmt(r.principal)} 円</td>
+              <td class="py-2.5 px-4 text-orange-600 whitespace-nowrap">${fmt(r.interest)} 円</td>
+              <td class="py-2.5 px-4 text-slate-700 whitespace-nowrap">${fmt(r.balance)} 円</td>
+            </tr>`;
+        }
+      } else {
+        els.thPeriod.textContent = '返済年月（回数）';
+        for (const r of state.monthlySchedule) {
+          const bonusTag = r.isBonus
+            ? `<span class="ml-1.5 inline-block text-[9px] font-semibold bg-teal-100 text-teal-800 px-1.5 py-0.5 rounded">ボーナス</span>`
+            : '';
+          html += `
+            <tr class="hover:bg-slate-50 transition-colors ${r.isBonus ? 'bg-teal-50/40' : ''}">
+              <td class="py-2 px-4 text-left font-medium text-slate-900 whitespace-nowrap">
+                ${r.calLabel} <span class="text-slate-400 font-normal">(${r.month}回目)</span>${bonusTag}
+              </td>
+              <td class="py-2 px-4 font-semibold text-slate-900 whitespace-nowrap">${fmt(r.payment)} 円</td>
+              <td class="py-2 px-4 text-brand-700 whitespace-nowrap">${fmt(r.principal)} 円</td>
+              <td class="py-2 px-4 text-orange-600 whitespace-nowrap">${fmt(r.interest)} 円</td>
+              <td class="py-2 px-4 text-slate-700 whitespace-nowrap">${fmt(r.balance)} 円</td>
+            </tr>`;
+        }
+      }
+      tbody.innerHTML = html;
+    }
+
+    /**
+     * UTF-8（BOM付き）でCSVをダウンロード
+     */
+    function downloadCsv() {
+      const isYearly = state.currentTab === 'yearly';
+      const rows = isYearly ? state.yearlySchedule : state.monthlySchedule;
+      const header = isYearly
+        ? ['返済年', '返済額合計(円)', '元金充当額(円)', '利息充当額(円)', '返済後残高(円)']
+        : ['回数', '返済年月', 'ボーナス月', '返済額合計(円)', '元金充当額(円)', '利息充当額(円)', '返済後残高(円)'];
+
+      const lines = [header.join(',')];
+      for (const r of rows) {
+        if (isYearly) {
+          lines.push([
+            `${r.year}年`,
+            Math.round(r.payment),
+            Math.round(r.principal),
+            Math.round(r.interest),
+            Math.round(r.balance)
+          ].join(','));
+        } else {
+          lines.push([
+            r.month,
+            r.calYM,
+            r.isBonus ? 'あり' : '',
+            Math.round(r.payment),
+            Math.round(r.principal),
+            Math.round(r.interest),
+            Math.round(r.balance)
+          ].join(','));
+        }
+      }
+
+      const bom = '\uFEFF';
+      const blob = new Blob([bom + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = isYearly ? 'ローン返済予定表_年別.csv' : 'ローン返済予定表_月別.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    /**
+     * テキスト入力とスライダーの双方向連動を設定
+     */
+    function bindInputAndRange(textEl, rangeEl, allowDecimal = true) {
+      rangeEl.addEventListener('input', () => {
+        textEl.value = rangeEl.value;
+        calculateAndRender();
+      });
+
+      textEl.addEventListener('input', () => {
+        const normalized = normalizeNumberInput(textEl.value, allowDecimal);
+        if (normalized !== '') {
+          const val = parseFloat(normalized);
+          if (!isNaN(val)) {
+            rangeEl.value = Math.min(parseFloat(rangeEl.max), Math.max(parseFloat(rangeEl.min), val));
+          }
+        }
+        calculateAndRender();
+      });
+
+      textEl.addEventListener('blur', () => {
+        const normalized = normalizeNumberInput(textEl.value, allowDecimal);
+        textEl.value = normalized === '' ? rangeEl.min : normalized;
+        calculateAndRender();
+      });
+    }
+
+    // イベントリスナー登録
+    els.inputStartMonth.addEventListener('change', calculateAndRender);
+    els.inputBonusMonth1.addEventListener('change', calculateAndRender);
+    els.inputBonusMonth2.addEventListener('change', calculateAndRender);
+
+    bindInputAndRange(els.inputAmount, els.rangeAmount, true);
+    bindInputAndRange(els.inputYears, els.rangeYears, false);
+    bindInputAndRange(els.inputRate, els.rangeRate, true);
+
+    bindInputAndRange(els.inputRevAmount, els.rangeRevAmount, true);
+    bindInputAndRange(els.inputRevMonthly, els.rangeRevMonthly, false);
+    bindInputAndRange(els.inputRevYears, els.rangeRevYears, false);
+    bindInputAndRange(els.inputRevRate, els.rangeRevRate, true);
+
+    els.inputRevBonusPayment.addEventListener('input', calculateAndRender);
+    els.inputRevBonusPayment.addEventListener('blur', () => {
+      const normalized = normalizeNumberInput(els.inputRevBonusPayment.value, false);
+      els.inputRevBonusPayment.value = normalized === '' ? '0' : normalized;
+      calculateAndRender();
+    });
+
+    els.modeTabForward.addEventListener('click', () => {
+      state.mode = 'forward';
+      els.modeTabForward.className = 'text-xs font-bold py-2 px-2 rounded-lg bg-white text-brand-600 shadow-sm transition-all';
+      els.modeTabReverse.className = 'text-xs font-bold py-2 px-2 rounded-lg text-slate-600 hover:text-slate-900 transition-all';
+      els.panelForward.classList.remove('hidden');
+      els.panelReverse.classList.add('hidden');
+      els.formSectionTitle.innerHTML = '<span class="w-1.5 h-4 bg-brand-600 rounded-full"></span>借入条件';
+      calculateAndRender();
+    });
+
+    els.modeTabReverse.addEventListener('click', () => {
+      state.mode = 'reverse';
+      els.modeTabReverse.className = 'text-xs font-bold py-2 px-2 rounded-lg bg-white text-brand-600 shadow-sm transition-all';
+      els.modeTabForward.className = 'text-xs font-bold py-2 px-2 rounded-lg text-slate-600 hover:text-slate-900 transition-all';
+      els.panelReverse.classList.remove('hidden');
+      els.panelForward.classList.add('hidden');
+      els.formSectionTitle.innerHTML = '<span class="w-1.5 h-4 bg-brand-600 rounded-full"></span>逆算条件';
+      calculateAndRender();
+    });
+
+    document.querySelectorAll('input[name="reverseSubMode"]').forEach(radio => {
+      radio.addEventListener('change', (e) => {
+        state.reverseSubMode = e.target.value;
+        if (state.reverseSubMode === 'borrow-limit') {
+          els.revFieldAmount.classList.add('hidden');
+          els.revFieldYears.classList.remove('hidden');
+        } else {
+          els.revFieldAmount.classList.remove('hidden');
+          els.revFieldYears.classList.add('hidden');
+        }
+        calculateAndRender();
+      });
+    });
+
+    els.inputBonusPrincipal.addEventListener('input', calculateAndRender);
+    els.inputBonusPrincipal.addEventListener('blur', () => {
+      const normalized = normalizeNumberInput(els.inputBonusPrincipal.value, true);
+      els.inputBonusPrincipal.value = normalized === '' ? '0' : normalized;
+      calculateAndRender();
+    });
+
+    document.querySelectorAll('input[name="repaymentMethod"]').forEach(radio => {
+      radio.addEventListener('change', calculateAndRender);
+    });
+
+    els.tabYearly.addEventListener('click', () => {
+      state.currentTab = 'yearly';
+      els.tabYearly.className = 'px-3 py-1 text-xs font-semibold rounded-md bg-white text-brand-600 shadow-sm transition-all';
+      els.tabMonthly.className = 'px-3 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-all';
+      renderTable();
+    });
+
+    els.tabMonthly.addEventListener('click', () => {
+      state.currentTab = 'monthly';
+      els.tabMonthly.className = 'px-3 py-1 text-xs font-semibold rounded-md bg-white text-brand-600 shadow-sm transition-all';
+      els.tabYearly.className = 'px-3 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-all';
+      renderTable();
+    });
+
+    els.btnDownloadCsv.addEventListener('click', downloadCsv);
+
+    els.btnReset.addEventListener('click', () => {
+      els.inputStartMonth.value = getCurrentYearMonth();
+      els.inputBonusMonth1.value = '6';
+      els.inputBonusMonth2.value = '12';
+      els.inputAmount.value = '3500';
+      els.rangeAmount.value = '3500';
+      els.inputYears.value = '35';
+      els.rangeYears.value = '35';
+      els.inputRate.value = '0.75';
+      els.rangeRate.value = '0.75';
+      els.inputBonusPrincipal.value = '0';
+      document.querySelector('input[name="repaymentMethod"][value="equal-pi"]').checked = true;
+
+      els.inputRevAmount.value = '3000';
+      els.rangeRevAmount.value = '3000';
+      els.inputRevMonthly.value = '100000';
+      els.rangeRevMonthly.value = '100000';
+      els.inputRevYears.value = '35';
+      els.rangeRevYears.value = '35';
+      els.inputRevRate.value = '0.75';
+      els.rangeRevRate.value = '0.75';
+      els.inputRevBonusPayment.value = '0';
+      calculateAndRender();
+    });
+
+    // 初期計算
+    window.addEventListener('DOMContentLoaded', () => {
+      initBonusMonthSelects();
+      els.inputStartMonth.value = getCurrentYearMonth();
+      calculateAndRender();
+    });
+  </script>
+</body>
+</html>
